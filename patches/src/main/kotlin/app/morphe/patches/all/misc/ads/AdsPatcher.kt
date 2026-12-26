@@ -4,6 +4,7 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.resourceXmlOrNull
 import app.morphe.patcher.xml.XmlElement
+import app.morphe.patches.all.misc.common.MalformedPayloadSanitizer
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
@@ -49,13 +50,45 @@ object AdsPatcher {
             }
 
             for (classDef in classDefs) {
+                val origMethodsBySig = classDef.methods.associateBy { AdsAnalyzer.buildSignature(it) }
                 val mutableClass = mutableClassDefBy(classDef)
                 val byMethod = targetsByClass[classDef.type].orEmpty().groupBy { it.methodSignature }
 
-                for (method in mutableClass.methods) {
-                    val sig = AdsAnalyzer.buildSignature(method)
-                    val edits = byMethod[sig] ?: continue
-                    val impl = runCatching { method.implementation }.getOrElse { err ->
+                for ((sig, edits) in byMethod) {
+                    val needsSanitize = edits.any { it.requiresDeadPayloadSanitize }
+                    val origMethod = origMethodsBySig[sig]
+                    val targetMethod: app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+                    val indexMap: Map<Int, Int>?
+
+                    if (needsSanitize && origMethod != null) {
+                        val sanitized = runCatching {
+                            MalformedPayloadSanitizer.buildSanitizedMethod(origMethod)
+                        }.getOrElse { err ->
+                            logger.warning(
+                                "Skipping ${classDef.type}->$sig: dead-payload sanitization failed (${err.message})."
+                            )
+                            skipped += edits.size
+                            continue
+                        }
+                        if (sanitized == null ||
+                            !MalformedPayloadSanitizer.replaceMethod(mutableClass, sanitized.mutableMethod, sig)
+                        ) {
+                            logger.warning(
+                                "Skipping ${classDef.type}->$sig: malformed ArrayPayload is reachable or cannot be safely padded."
+                            )
+                            skipped += edits.size
+                            continue
+                        }
+                        targetMethod = sanitized.mutableMethod
+                        indexMap = sanitized.indexMap
+                    } else {
+                        targetMethod = mutableClass.methods.firstOrNull {
+                            AdsAnalyzer.buildSignature(it) == sig
+                        } ?: continue
+                        indexMap = null
+                    }
+
+                    val impl = runCatching { targetMethod.implementation }.getOrElse { err ->
                         logger.warning(
                             "Skipping ${classDef.type}->$sig: cannot build mutable implementation (${err.message})."
                         )
@@ -64,15 +97,15 @@ object AdsPatcher {
                     } ?: continue
                     var classTouched = false
 
-                    for (edit in edits.sortedByDescending { it.instructionIndex }) {
-                        val idx = edit.instructionIndex
+                    for (edit in edits.sortedByDescending { indexMap?.get(it.instructionIndex) ?: it.instructionIndex }) {
+                        val idx = indexMap?.get(edit.instructionIndex) ?: edit.instructionIndex
                         if (idx !in 0 until impl.instructions.size) {
                             skipped++
                             continue
                         }
 
                         val kind = edit.kind as AdEditKind.NopInvoke
-                        val mrIdx = kind.moveResultIndex
+                        val mrIdx = kind.moveResultIndex?.let { indexMap?.get(it) ?: it }
                         if (mrIdx != null && mrIdx in 0 until impl.instructions.size) {
                             val mr = impl.instructions[mrIdx]
                             if (mr.opcode == Opcode.MOVE_RESULT && mr is OneRegisterInstruction) {

@@ -2,6 +2,7 @@ package app.morphe.patches.all.misc.signature
 
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patches.all.misc.common.MalformedPayloadSanitizer
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
@@ -52,13 +53,45 @@ object SignatureBytecodePatcher {
         val modifiedClasses = HashSet<String>()
 
         for (classDef in classDefs) {
+            val origMethodsBySig = classDef.methods.associateBy { SignatureAnalyzer.buildSignature(it) }
             val mutableClass = mutableClassDefBy(classDef)
             val byMethod = targetsByClass[classDef.type].orEmpty().groupBy { it.methodSignature }
 
-            for (method in mutableClass.methods) {
-                val sig = SignatureAnalyzer.buildSignature(method)
-                val edits = byMethod[sig] ?: continue
-                val impl = runCatching { method.implementation }.getOrElse { err ->
+            for ((sig, edits) in byMethod) {
+                val needsSanitize = edits.any { it.requiresDeadPayloadSanitize }
+                val origMethod = origMethodsBySig[sig]
+                val targetMethod: app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+                val indexMap: Map<Int, Int>?
+
+                if (needsSanitize && origMethod != null) {
+                    val sanitized = runCatching {
+                        MalformedPayloadSanitizer.buildSanitizedMethod(origMethod)
+                    }.getOrElse { err ->
+                        logger.warning(
+                            "Skipping ${classDef.type}->$sig: dead-payload sanitization failed (${err.message})."
+                        )
+                        skipped += edits.size
+                        continue
+                    }
+                    if (sanitized == null ||
+                        !MalformedPayloadSanitizer.replaceMethod(mutableClass, sanitized.mutableMethod, sig)
+                    ) {
+                        logger.warning(
+                            "Skipping ${classDef.type}->$sig: malformed ArrayPayload is reachable or cannot be safely padded."
+                        )
+                        skipped += edits.size
+                        continue
+                    }
+                    targetMethod = sanitized.mutableMethod
+                    indexMap = sanitized.indexMap
+                } else {
+                    targetMethod = mutableClass.methods.firstOrNull {
+                        SignatureAnalyzer.buildSignature(it) == sig
+                    } ?: continue
+                    indexMap = null
+                }
+
+                val impl = runCatching { targetMethod.implementation }.getOrElse { err ->
                     logger.warning(
                         "Skipping ${classDef.type}->$sig: cannot build mutable implementation (${err.message})."
                     )
@@ -68,8 +101,8 @@ object SignatureBytecodePatcher {
                 var classTouched = false
 
                 // Apply in descending instruction order so indices stay stable.
-                for (edit in edits.sortedByDescending { it.instructionIndex }) {
-                    val idx = edit.instructionIndex
+                for (edit in edits.sortedByDescending { indexMap?.get(it.instructionIndex) ?: it.instructionIndex }) {
+                    val idx = indexMap?.get(edit.instructionIndex) ?: edit.instructionIndex
                     if (idx !in 0 until impl.instructions.size) {
                         skipped++
                         continue
@@ -77,7 +110,7 @@ object SignatureBytecodePatcher {
 
                     val applied = when (val kind = edit.kind) {
                         is SignatureEditKind.ReplaceIntResult -> {
-                            val mrIdx = kind.moveResultIndex
+                            val mrIdx = indexMap?.get(kind.moveResultIndex) ?: kind.moveResultIndex
                             if (mrIdx !in 0 until impl.instructions.size) {
                                 false
                             } else {
@@ -95,7 +128,7 @@ object SignatureBytecodePatcher {
                         }
 
                         is SignatureEditKind.ReplaceStringResult -> {
-                            val mrIdx = kind.moveResultIndex
+                            val mrIdx = indexMap?.get(kind.moveResultIndex) ?: kind.moveResultIndex
                             if (mrIdx !in 0 until impl.instructions.size) {
                                 false
                             } else {
@@ -120,7 +153,7 @@ object SignatureBytecodePatcher {
                         }
 
                         is SignatureEditKind.ReplaceToByteArrayWithBase64Decode -> {
-                            val mrIdx = kind.moveResultIndex
+                            val mrIdx = indexMap?.get(kind.moveResultIndex) ?: kind.moveResultIndex
                             if (mrIdx !in 0 until impl.instructions.size ||
                                 kind.targetReg !in 0..15 ||
                                 kind.tempReg !in 0..15 ||

@@ -4,6 +4,7 @@ import app.morphe.patcher.apk.ApkSignatureScheme
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.resourceFile
+import app.morphe.patches.all.misc.common.MalformedPayloadSanitizer
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
@@ -11,7 +12,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.ArrayPayload
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -36,8 +36,6 @@ object SignatureAnalyzer {
     private const val FLAG_NO_PADDING = 1
     private const val FLAG_NO_WRAP = 2
     private const val FLAG_URL_SAFE = 8
-
-    private val VALID_ARRAY_ELEMENT_WIDTHS = setOf(1, 2, 4, 8)
 
     private val FRAMEWORK_PREFIXES = listOf(
         "Ljava/",
@@ -225,6 +223,9 @@ object SignatureAnalyzer {
         val findings = ArrayList<SignatureFinding>()
         var scannedClasses = 0
         var skippedFramework = 0
+        var malformedPayloadMethods = 0
+        var sanitizablePayloadMethods = 0
+        val invalidWidthHistogram = LinkedHashMap<Int, Int>()
 
         val sha1Colon = certInfo?.sha1Lower?.chunked(2)?.joinToString(":")
         val sha256Colon = certInfo?.sha256Lower?.chunked(2)?.joinToString(":")
@@ -260,19 +261,20 @@ object SignatureAnalyzer {
                 val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
 
-                // Guard against anti-tamper/obfuscated malformed ArrayPayload (e.g. elementWidth=13)
-                // which crashes dexlib2 MutableMethodImplementation when converting the method.
-                if (hasMalformedArrayPayload(insns)) {
-                    findings.add(
-                        SignatureFinding(
-                            category = SignatureCategory.LEGACY_GET_SIGNATURES,
-                            status = SignatureHandlingStatus.PARTIAL,
-                            location = "$type->$methodSig",
-                            detail = "Skipped method containing malformed ArrayPayload (invalid elementWidth); left untouched for APK stability.",
-                        )
-                    )
-                    continue
+                // Inspect malformed ARRAY_PAYLOAD (anti-dexlib2 obfuscation such as elementWidth=13).
+                // Still scan the method so real signature checks are found; sanitize dead payloads only at patch time.
+                val payloadScan = MalformedPayloadSanitizer.inspect(insns)
+                if (payloadScan.hasMalformed) {
+                    malformedPayloadMethods++
+                    for (w in payloadScan.invalidWidths) {
+                        invalidWidthHistogram[w] = (invalidWidthHistogram[w] ?: 0) + 1
+                    }
+                    if (!payloadScan.canSanitizeDeadOnly) {
+                        continue
+                    }
+                    sanitizablePayloadMethods++
                 }
+                val needsSanitize = payloadScan.hasMalformed && payloadScan.canSanitizeDeadOnly
 
                 val paramCount = method.parameterTypes.size + if ((method.accessFlags and 0x8) != 0) 0 else 1
                 val localLimit = impl.registerCount - paramCount
@@ -467,6 +469,7 @@ object SignatureAnalyzer {
                                     category = SignatureCategory.HAS_SIGNING_CERT,
                                     detail = "PackageManager.hasSigningCertificate -> true",
                                     kind = SignatureEditKind.ReplaceIntResult(moveResultIdx, 1),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -505,6 +508,7 @@ object SignatureAnalyzer {
                                     category = cat,
                                     detail = "SigningInfo.$mn() -> ${expectedVal == 1}",
                                     kind = SignatureEditKind.ReplaceIntResult(moveResultIdx, expectedVal),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -547,6 +551,7 @@ object SignatureAnalyzer {
                                     category = SignatureCategory.SIG_HASH_CODE,
                                     detail = "Signature.hashCode() -> ${certInfo.signatureHashCode}",
                                     kind = SignatureEditKind.ReplaceIntResult(moveResultIdx, certInfo.signatureHashCode),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -590,6 +595,7 @@ object SignatureAnalyzer {
                                     category = SignatureCategory.SIG_TO_CHARS_STRING,
                                     detail = "Signature.toCharsString() -> original hex (${certInfo.hexLower.length} chars)",
                                     kind = SignatureEditKind.ReplaceStringResult(moveResultIdx, certInfo.hexLower),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -647,6 +653,7 @@ object SignatureAnalyzer {
                                         tempReg = unusedTempReg,
                                         targetReg = targetReg,
                                     ),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -697,6 +704,7 @@ object SignatureAnalyzer {
                                     category = SignatureCategory.SIG_BASE64_ENCODED,
                                     detail = "Base64.encodeToString(sig.toByteArray(), $b64Flags) -> original cert Base64",
                                     kind = SignatureEditKind.ReplaceStringResult(moveResultIdx, encoded),
+                                    requiresDeadPayloadSanitize = needsSanitize,
                                 )
                             )
                             findings.add(
@@ -739,6 +747,17 @@ object SignatureAnalyzer {
                     }
                 }
             }
+        }
+
+        if (malformedPayloadMethods > 0) {
+            findings.add(
+                SignatureFinding(
+                    category = SignatureCategory.LEGACY_GET_SIGNATURES,
+                    status = SignatureHandlingStatus.PARTIAL,
+                    location = "classes*.dex",
+                    detail = "$malformedPayloadMethods method(s) contain malformed ArrayPayload (widths=$invalidWidthHistogram); $sanitizablePayloadMethods have unreachable dead payloads safe to NOP-pad when patched.",
+                )
+            )
         }
 
         return SignatureAnalysisReport(
@@ -857,18 +876,6 @@ object SignatureAnalyzer {
         if (next >= insns.size) return null
         val op = insns[next].opcode
         return if (op == Opcode.MOVE_RESULT || op == Opcode.MOVE_RESULT_OBJECT) next else null
-    }
-
-    private fun hasMalformedArrayPayload(insns: List<Instruction>): Boolean {
-        for (insn in insns) {
-            if (insn.opcode == Opcode.ARRAY_PAYLOAD) {
-                val width = runCatching { (insn as? ArrayPayload)?.elementWidth }.getOrNull()
-                if (width == null || width !in VALID_ARRAY_ELEMENT_WIDTHS) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 
     internal fun buildSignature(method: Method): String {

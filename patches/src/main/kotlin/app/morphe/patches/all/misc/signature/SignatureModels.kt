@@ -85,6 +85,7 @@ data class SignatureEditTarget(
     val category: SignatureCategory,
     val detail: String,
     val kind: SignatureEditKind,
+    val requiresDeadPayloadSanitize: Boolean = false,
 )
 
 data class SignatureFinding(

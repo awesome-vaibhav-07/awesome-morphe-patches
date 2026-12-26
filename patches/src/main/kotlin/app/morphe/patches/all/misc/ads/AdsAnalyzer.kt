@@ -5,12 +5,12 @@ import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.patch.resourceXmlOrNull
 import app.morphe.patcher.xml.XmlElement
+import app.morphe.patches.all.misc.common.MalformedPayloadSanitizer
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.ArrayPayload
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -31,8 +31,6 @@ object AdsAnalyzer {
         val isRewarded: Boolean = false,
         val matchPrefix: Boolean = false,
     )
-
-    private val VALID_ARRAY_ELEMENT_WIDTHS = setOf(1, 2, 4, 8)
 
     private val FRAMEWORK_PREFIXES = listOf(
         "Ljava/",
@@ -273,6 +271,9 @@ object AdsAnalyzer {
         var scannedClasses = 0
         var skippedFramework = 0
         var promoMarkerCount = 0
+        var malformedPayloadMethods = 0
+        var sanitizablePayloadMethods = 0
+        val invalidWidthHistogram = LinkedHashMap<Int, Int>()
 
         // 1. Scan multidex classes for ad SDK calls, ad WebView URLs, and server-side markers.
         classDefForEach { classDef ->
@@ -294,20 +295,21 @@ object AdsAnalyzer {
                 val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
 
-                // Guard against anti-tamper/obfuscated malformed ArrayPayload (e.g. elementWidth=13)
-                // which crashes dexlib2 MutableMethodImplementation when converting the method.
-                if (hasMalformedArrayPayload(insns)) {
-                    findings.add(
-                        AdFinding(
-                            category = AdCategory.SDK_INIT,
-                            status = AdHandlingStatus.PARTIAL,
-                            sdkName = "Obfuscated Method",
-                            location = "$type->$methodSig",
-                            detail = "Skipped method containing malformed ArrayPayload (invalid elementWidth); left untouched for APK stability.",
-                        )
-                    )
-                    continue
+                // Inspect malformed ARRAY_PAYLOAD (anti-dexlib2 obfuscation such as elementWidth=13).
+                // Still scan the method so we find real ad calls; sanitize unreachable payloads only at patch time.
+                val payloadScan = MalformedPayloadSanitizer.inspect(insns)
+                if (payloadScan.hasMalformed) {
+                    malformedPayloadMethods++
+                    for (w in payloadScan.invalidWidths) {
+                        invalidWidthHistogram[w] = (invalidWidthHistogram[w] ?: 0) + 1
+                    }
+                    if (!payloadScan.canSanitizeDeadOnly) {
+                        // Reachable malformed payload: never modify this method.
+                        continue
+                    }
+                    sanitizablePayloadMethods++
                 }
+                val needsSanitize = payloadScan.hasMalformed && payloadScan.canSanitizeDeadOnly
 
                 var lastStringReg = -1
                 var lastStringVal: String? = null
@@ -367,6 +369,7 @@ object AdsAnalyzer {
                                 sdkName = "Ad WebView",
                                 detail = "WebView.${mr.name}(\"${lastStringVal.take(80)}\")",
                                 kind = AdEditKind.NopInvoke(moveResultIndex = mrIdx, returnDescriptor = mr.returnType),
+                                requiresDeadPayloadSanitize = needsSanitize,
                             )
                         )
                         findings.add(
@@ -423,6 +426,7 @@ object AdsAnalyzer {
                             sdkName = rule.sdkName,
                             detail = "${mr.definingClass}->${mr.name}($ret)",
                             kind = AdEditKind.NopInvoke(moveResultIndex = moveResultIdx, returnDescriptor = ret),
+                            requiresDeadPayloadSanitize = needsSanitize,
                         )
                     )
                     findings.add(
@@ -559,6 +563,18 @@ object AdsAnalyzer {
             }
         }
 
+        if (malformedPayloadMethods > 0) {
+            findings.add(
+                AdFinding(
+                    category = AdCategory.SDK_INIT,
+                    status = AdHandlingStatus.PARTIAL,
+                    sdkName = "Obfuscated DEX Payload",
+                    location = "classes*.dex",
+                    detail = "$malformedPayloadMethods method(s) contain malformed ArrayPayload (widths=$invalidWidthHistogram); $sanitizablePayloadMethods have unreachable dead payloads safe to NOP-pad when patched.",
+                )
+            )
+        }
+
         return AdsAnalysisReport(
             packageName = packageName,
             scannedClasses = scannedClasses,
@@ -570,18 +586,6 @@ object AdsAnalyzer {
             boolConfigKeys = boolConfigKeys,
             findings = findings,
         )
-    }
-
-    private fun hasMalformedArrayPayload(insns: List<Instruction>): Boolean {
-        for (insn in insns) {
-            if (insn.opcode == Opcode.ARRAY_PAYLOAD) {
-                val width = runCatching { (insn as? ArrayPayload)?.elementWidth }.getOrNull()
-                if (width == null || width !in VALID_ARRAY_ELEMENT_WIDTHS) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 
     internal fun buildSignature(method: Method): String {

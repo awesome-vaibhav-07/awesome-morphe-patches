@@ -41,6 +41,11 @@ object AdsReportWriter {
                 sb.appendLine("   - ${cat.label}: ${list.size} [${list.first().status.label}]")
             }
         }
+        val payloadNote = report.findings.firstOrNull { it.sdkName == "Obfuscated DEX Payload" }
+        if (payloadNote != null) {
+            sb.appendLine()
+            sb.appendLine(" Obfuscation note: ${payloadNote.detail}")
+        }
         sb.appendLine("================================================================")
         logger.info(sb.toString())
     }

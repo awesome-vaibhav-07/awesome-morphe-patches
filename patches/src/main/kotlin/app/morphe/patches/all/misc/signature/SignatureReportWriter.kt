@@ -50,6 +50,11 @@ object SignatureReportWriter {
                 sb.appendLine("   - ${cat.label}: ${list.size} [${list.first().status.label}]")
             }
         }
+        val payloadNote = report.findings.firstOrNull { it.location == "classes*.dex" }
+        if (payloadNote != null) {
+            sb.appendLine()
+            sb.appendLine(" Obfuscation note: ${payloadNote.detail}")
+        }
         sb.appendLine("================================================================")
         logger.info(sb.toString())
     }

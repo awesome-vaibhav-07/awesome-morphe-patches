@@ -56,6 +56,7 @@ data class AdEditTarget(
     val sdkName: String,
     val detail: String,
     val kind: AdEditKind,
+    val requiresDeadPayloadSanitize: Boolean = false,
 )
 
 data class LayoutAdTarget(
