@@ -3,6 +3,7 @@ package app.morphe.patches.all.misc.signature
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
@@ -210,7 +211,7 @@ object SignatureBytecodePatcher {
         else -> false
     }
 
-    private fun makeIntConst(reg: Int, value: Int) = when {
+    private fun makeIntConst(reg: Int, value: Int): BuilderInstruction = when {
         value in -8..7 && reg in 0..15 ->
             BuilderInstruction11n(Opcode.CONST_4, reg, value)
         value in Short.MIN_VALUE..Short.MAX_VALUE ->
