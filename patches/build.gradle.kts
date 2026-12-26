@@ -11,6 +11,11 @@ plugins {
 
 group = "app.morphe.patches"
 
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
 patches {
     about {
         name = "Awesome Morphe Patches"
