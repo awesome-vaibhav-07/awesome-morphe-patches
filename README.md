@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/Version-1.5.0-2D5BA8?style=flat-square" />
+  <img alt="Release" src="https://img.shields.io/badge/Version-1.5.1-2D5BA8?style=flat-square" />
   <img alt="Morphe Patcher" src="https://img.shields.io/badge/Morphe%20Patcher-2.9.0-6E56CF?style=flat-square" />
   <img alt="Patches" src="https://img.shields.io/badge/Universal%20Patches-8-00B894?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" />
@@ -27,7 +27,7 @@ Or manually add this URL in Morphe Manager under **Patch Sources**:
 https://github.com/awesome-vaibhav-07/awesome-morphe-patches
 ```
 
-1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.5.0.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
+1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.5.1.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
 2. Select any target Android APK.
 3. Enable the patches you need (all 8 universal patches default to `false` per Morphe guidelines).
 4. Tap **Patch**, then install.

@@ -38,7 +38,7 @@ internal fun resolveGmsPackageName(vendorGroupId: String, configured: String): S
 internal fun normalizeSignatureSha1(input: String?): String? {
     val cleaned = input?.replace(SIGNATURE_SEPARATORS_REGEX, "")?.trim().orEmpty()
     if (cleaned.isEmpty()) return null
-    return cleaned.uppercase().takeIf { SHA1_HEX_REGEX.matches(it) }
+    return cleaned.lowercase().takeIf { SHA1_HEX_REGEX.matches(it) }
 }
 
 internal fun extractSigningCertSha1(
@@ -53,7 +53,7 @@ internal fun extractSigningCertSha1(
         ?: certs.values.firstNotNullOfOrNull { it.firstOrNull() }
         ?: return null
     val digest = MessageDigest.getInstance("SHA-1").digest(cert.encoded)
-    return digest.joinToString("") { "%02X".format(it) }
+    return digest.joinToString("") { "%02x".format(it) }
 }
 
 private fun rewriteGmsString(value: String, vendorGroupId: String, gmsPkg: String): String {
@@ -152,7 +152,7 @@ val microGBypassPatch = patch(
         key = "addSpoofingMetadata",
         default = true,
         title = "Add MicroG spoofing metadata",
-        description = "Declares SPOOFED_PACKAGE_NAME (original package name), MICROG_PACKAGE_NAME, and SPOOFED_PACKAGE_SIGNATURE metadata recognized by MicroG-RE.",
+        description = "Declares <gmsPkg>.SPOOFED_PACKAGE_NAME, <gmsPkg>.SPOOFED_PACKAGE_SIGNATURE (lowercase SHA-1), and <gmsPkg>.MICROG_PACKAGE_NAME metadata required by MicroG-RE.",
         required = false,
     )
 
@@ -308,11 +308,16 @@ val microGBypassPatch = patch(
                 if (doMeta) {
                     val app = root.elements("application").firstOrNull()
                     if (app != null) {
-                        setOrAppendMetaData(app, GmsConstants.MICROG_METADATA_SPOOFED_PKG, originalPackage)
-                        setOrAppendMetaData(app, GmsConstants.MICROG_METADATA_PKG, gmsPkg)
+                        val spoofedPkgKey = "$gmsPkg.${GmsConstants.MICROG_METADATA_SPOOFED_PKG}"
+                        val microgPkgKey = "$gmsPkg.${GmsConstants.MICROG_METADATA_PKG}"
+                        val spoofedSigKey = "$gmsPkg.${GmsConstants.MICROG_METADATA_SPOOFED_SIG}"
+                        setOrAppendMetaData(app, spoofedPkgKey, originalPackage)
+                        setOrAppendMetaData(app, microgPkgKey, gmsPkg)
                         if (!certSha1.isNullOrEmpty()) {
-                            setOrAppendMetaData(app, GmsConstants.MICROG_METADATA_SPOOFED_SIG, certSha1)
-                            logger.info("Embedded SPOOFED_PACKAGE_SIGNATURE SHA-1: $certSha1")
+                            setOrAppendMetaData(app, spoofedSigKey, certSha1)
+                            logger.info("Embedded $spoofedPkgKey=$originalPackage and $spoofedSigKey=$certSha1")
+                        } else {
+                            logger.warning("Could not extract original APK SHA-1 for $spoofedSigKey; set spoofedPackageSignature manually if OAuth/Drive token calls fail.")
                         }
                     }
                 }
