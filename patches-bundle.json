@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T10:45:00",
-  "description": "## [1.1.0]\n\n### New Patch\n\n- **Universal Screenshot & Screen Recording Bypasser** (7th universal patch): static multidex analyzer & register-safe patcher for `Window.setFlags`, `Window.addFlags`, `WindowManager.LayoutParams.flags`, `SurfaceView.setSecure`, `Activity.setRecentsScreenshotEnabled` (API 33+), `Activity.registerScreenCaptureCallback` (API 34+), and `WindowManager.addScreenRecordingCallback` (API 35+), with post-patch edit verification, lifecycle/dialog reporting, and honest Widevine/MediaDrm hardware-buffer limitation reporting.\n- Added standalone MD3 Liquid Glass companion UI: `companion-ui/screenshot-bypasser.html`.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-26T11:02:00",
+  "description": "## [1.2.0]\n\n### Bug Fixes & Improvements (Verified against Crunchyroll multidex)\n\n- **Fixed Jetpack Compose `DialogWrapper` (`SecureFlagPolicy`) bypass:** Previously, `isExplicitClear` stopped at the `else` branch (`const/16 v1, 0xdfff`) and skipped `Window.setFlags(v1, 0x2000)`. Now detects branched `FLAG_SECURE` merges and strips bit `0x2000` cleanly.\n- **Neutralize paired callback unregister/remove calls:** Now also neutralizes `Activity.unregisterScreenCaptureCallback` (API 34+) and `WindowManager.removeScreenRecordingCallback` (API 35+) to keep lifecycle state consistent.\n- **Scan `androidx.compose.ui.*` dialog windows:** Narrowed framework skip list from `Landroidx/compose/` to non-window modules so Compose dialog `FLAG_SECURE` is never skipped.\n- **Clearer `setFlags(vR, vR)` handling** for Braze / WebView / Fragment dialog windows.\n- **Note:** Widevine/MediaDrm L1 hardware-protected video frames (e.g. `Lz6/w;` in Crunchyroll) remain honestly flagged as `NOT_BYPASSABLE`.",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

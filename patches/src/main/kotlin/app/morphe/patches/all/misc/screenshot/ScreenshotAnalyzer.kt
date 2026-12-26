@@ -36,7 +36,9 @@ object ScreenshotAnalyzer {
         "Lkotlin/",
         "Lkotlinx/",
         "Landroidx/core/",
-        "Landroidx/compose/",
+        "Landroidx/compose/foundation/",
+        "Landroidx/compose/runtime/",
+        "Landroidx/compose/animation/",
         "Landroidx/collection/",
         "Landroidx/lifecycle/",
         "Ldalvik/",
@@ -199,18 +201,27 @@ object ScreenshotAnalyzer {
                     // Window.setFlags(flags, mask)
                     if (def == WINDOW_DESCRIPTOR && name == "setFlags" && ref.parameterTypes.size == 2) {
                         val flagReg = getArgRegister(insn, 1) ?: continue
-                        val constHit = backtrackIntLiteral(instructions, index, flagReg, if (config.deepAnalysis) 18 else 10)
                         val maskReg = getArgRegister(insn, 2)
+                        val constHit = backtrackIntLiteral(instructions, index, flagReg, if (config.deepAnalysis) 18 else 10)
                         val maskHit = maskReg?.let { backtrackIntLiteral(instructions, index, it, 12) }
 
                         val flagHasSecure = constHit != null && (constHit.value and FLAG_SECURE) != 0
                         val maskHasSecure = maskHit != null && (maskHit.value and FLAG_SECURE) != 0
-                        val isExplicitClear = constHit != null && (constHit.value and FLAG_SECURE) == 0 && maskHasSecure
+                        val hasBranchBetween = constHit != null && hasControlFlowBetween(instructions, constHit.index, index)
+                        // Only treat as an explicit clear when `const 0` flows straight into setFlags(0, FLAG_SECURE)
+                        // with NO branching/goto in between (prevents skipping Compose DialogWrapper `Ll3/w;->u2`!).
+                        val isExplicitClear = constHit != null &&
+                            constHit.value == 0 &&
+                            maskHasSecure &&
+                            !hasBranchBetween
                         if (isExplicitClear && config.preserveAppFunctionality) {
-                            // App is already clearing FLAG_SECURE — leave untouched!
                             continue
                         }
 
+                        // Also detect branched FLAG_SECURE merges like Compose DialogWrapper:
+                        //   branch A: move vFlags, vMask (0x2000) -> goto setFlags
+                        //   branch B: const/16 vFlags, 0xdfff (-0x2001)
+                        val branchedSecure = maskHasSecure && (hasBranchBetween || constHit == null || constHit.value == FLAG_SECURE.inv())
                         val shouldFlag = flagHasSecure || maskHasSecure || !config.preserveAppFunctionality || config.deepAnalysis
                         if (!shouldFlag) continue
 
@@ -226,12 +237,17 @@ object ScreenshotAnalyzer {
                                 methodName = method.name,
                                 instructionIndex = index,
                                 detail = when {
+                                    branchedSecure -> "Window.setFlags(branched, 0x${Integer.toHexString(maskHit!!.value)}) [e.g. Compose SecureFlagPolicy]"
                                     flagHasSecure -> "Window.setFlags(0x${Integer.toHexString(constHit!!.value)}, ...)"
                                     maskHasSecure -> "Window.setFlags(dynamic, 0x${Integer.toHexString(maskHit!!.value)})"
                                     else -> "Window.setFlags(dynamic, dynamic) — no static 0x2000 literal observed"
                                 },
                                 proposedAction = if (canPatch) {
-                                    "Clear bit 0x2000 from flags arg v$flagReg (keeps mask intact so FLAG_SECURE is actively cleared)"
+                                    if (flagReg == maskReg) {
+                                        "Zero FLAG_SECURE register v$flagReg before setFlags(v$flagReg, v$flagReg)"
+                                    } else {
+                                        "Clear bit 0x2000 from flags arg v$flagReg (keeps mask intact so FLAG_SECURE is actively cleared)"
+                                    }
                                 } else {
                                     "Reported only — non-FLAG_SECURE call preserved"
                                 },
@@ -247,7 +263,7 @@ object ScreenshotAnalyzer {
                                     instructionIndex = index,
                                     category = ProtectionCategory.WINDOW_SET_FLAGS,
                                     kind = EditKind.ClearFlagSecureBit(flagReg, null, 0),
-                                    detail = "Window.setFlags()",
+                                    detail = if (branchedSecure) "Window.setFlags() [branched]" else "Window.setFlags()",
                                 )
                             )
                         }
@@ -375,8 +391,10 @@ object ScreenshotAnalyzer {
                         continue
                     }
 
-                    // Activity.registerScreenCaptureCallback(...) (Android 14 / API 34+)
-                    if (def == ACTIVITY_DESCRIPTOR && name == "registerScreenCaptureCallback") {
+                    // Activity.registerScreenCaptureCallback / unregisterScreenCaptureCallback (Android 14 / API 34+)
+                    if (def == ACTIVITY_DESCRIPTOR &&
+                        (name == "registerScreenCaptureCallback" || name == "unregisterScreenCaptureCallback")
+                    ) {
                         val canPatch = config.enableScreenshotBypass
                         findings.add(
                             ScreenshotFinding(
@@ -385,8 +403,8 @@ object ScreenshotAnalyzer {
                                 classType = type,
                                 methodName = method.name,
                                 instructionIndex = index,
-                                detail = "Activity.registerScreenCaptureCallback() [API 34+]",
-                                proposedAction = if (canPatch) "Neutralize callback registration with NOP" else "Reported only",
+                                detail = "Activity.$name() [API 34+]",
+                                proposedAction = if (canPatch) "Neutralize callback call with NOP" else "Reported only",
                                 inLifecycleOrDialog = isLifecycleMethod,
                             )
                         )
@@ -399,21 +417,25 @@ object ScreenshotAnalyzer {
                                     instructionIndex = index,
                                     category = ProtectionCategory.SCREEN_CAPTURE_CALLBACK,
                                     kind = EditKind.NeutralizeCallback(null),
-                                    detail = "Activity.registerScreenCaptureCallback()",
+                                    detail = "Activity.$name()",
                                 )
                             )
                         }
                         continue
                     }
 
-                    // WindowManager.addScreenRecordingCallback(...) (Android 15 / API 35+)
-                    if (def == WINDOW_MANAGER_DESCRIPTOR && name == "addScreenRecordingCallback") {
-                        val nextIdx = (index + 1).takeIf { it < instructions.size }
+                    // WindowManager.addScreenRecordingCallback / removeScreenRecordingCallback (Android 15 / API 35+)
+                    if (def == WINDOW_MANAGER_DESCRIPTOR &&
+                        (name == "addScreenRecordingCallback" || name == "removeScreenRecordingCallback")
+                    ) {
+                        val isAdd = name == "addScreenRecordingCallback"
+                        val nextIdx = if (isAdd) (index + 1).takeIf { it < instructions.size } else null
                         val moveResultIdx = nextIdx?.takeIf {
                             val next = instructions[it]
                             next.opcode == Opcode.MOVE_RESULT && next is OneRegisterInstruction && next.registerA in 0..15
                         }
-                        val canPatch = config.enableScreenRecordingBypass && (nextIdx == null || instructions[nextIdx].opcode != Opcode.MOVE_RESULT || moveResultIdx != null)
+                        val canPatch = config.enableScreenRecordingBypass &&
+                            (!isAdd || nextIdx == null || instructions[nextIdx].opcode != Opcode.MOVE_RESULT || moveResultIdx != null)
                         findings.add(
                             ScreenshotFinding(
                                 category = ProtectionCategory.SCREEN_RECORDING_CALLBACK,
@@ -421,8 +443,12 @@ object ScreenshotAnalyzer {
                                 classType = type,
                                 methodName = method.name,
                                 instructionIndex = index,
-                                detail = "WindowManager.addScreenRecordingCallback() [API 35+]",
-                                proposedAction = if (canPatch) "Neutralize registration and return NOT_VISIBLE (0)" else "Reported only",
+                                detail = "WindowManager.$name() [API 35+]",
+                                proposedAction = if (canPatch) {
+                                    if (isAdd) "Neutralize registration and return NOT_VISIBLE (0)" else "Neutralize callback removal with NOP"
+                                } else {
+                                    "Reported only"
+                                },
                                 inLifecycleOrDialog = isLifecycleMethod,
                             )
                         )
@@ -435,7 +461,7 @@ object ScreenshotAnalyzer {
                                     instructionIndex = index,
                                     category = ProtectionCategory.SCREEN_RECORDING_CALLBACK,
                                     kind = EditKind.NeutralizeCallback(moveResultIdx),
-                                    detail = "WindowManager.addScreenRecordingCallback()",
+                                    detail = "WindowManager.$name()",
                                 )
                             )
                         }
@@ -474,6 +500,23 @@ object ScreenshotAnalyzer {
             }
         }
         return null
+    }
+
+    private fun hasControlFlowBetween(
+        instructions: List<Instruction>,
+        fromIndex: Int,
+        toIndex: Int,
+    ): Boolean {
+        for (i in (fromIndex + 1) until toIndex) {
+            when (instructions[i].opcode) {
+                Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32,
+                Opcode.IF_EQ, Opcode.IF_NE, Opcode.IF_LT, Opcode.IF_GE, Opcode.IF_GT, Opcode.IF_LE,
+                Opcode.IF_EQZ, Opcode.IF_NEZ, Opcode.IF_LTZ, Opcode.IF_GEZ, Opcode.IF_GTZ, Opcode.IF_LEZ ->
+                    return true
+                else -> Unit
+            }
+        }
+        return false
     }
 
     private fun methodHasFlagSecureLiteral(instructions: List<Instruction>): Boolean =

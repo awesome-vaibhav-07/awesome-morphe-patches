@@ -229,8 +229,8 @@ function scanDex(bytes, name, findings, seen, logs){
     else if(cls==="Landroid/view/Window;" && mn==="addFlags") add("W|addFlags",{cat:"Window.addFlags(flags)",status:"ok",loc:`${name} -> ${cls}->addFlags`,action:"Clear bit 0x2000 before invoke"});
     else if(cls==="Landroid/view/SurfaceView;" && mn==="setSecure") add("SV|setSecure",{cat:"SurfaceView.setSecure(boolean)",status:"ok",loc:`${name} -> ${cls}->setSecure`,action:"Force argument false (0)"});
     else if(cls==="Landroid/app/Activity;" && mn==="setRecentsScreenshotEnabled") add("REC|recents",{cat:"Activity.setRecentsScreenshotEnabled",status:"ok",loc:`${name} -> ${cls}->setRecentsScreenshotEnabled`,action:"Force argument true (1)"});
-    else if(cls==="Landroid/app/Activity;" && mn==="registerScreenCaptureCallback") add("CB|cap",{cat:"ScreenCaptureCallback [API 34+]",status:"ok",loc:`${name} -> ${cls}->registerScreenCaptureCallback`,action:"Neutralize registration with NOP"});
-    else if(cls==="Landroid/view/WindowManager;" && mn==="addScreenRecordingCallback") add("CB|rec",{cat:"ScreenRecordingCallback [API 35+]",status:"ok",loc:`${name} -> ${cls}->addScreenRecordingCallback`,action:"Neutralize registration & return NOT_VISIBLE (0)"});
+    else if(cls==="Landroid/app/Activity;" && (mn==="registerScreenCaptureCallback" || mn==="unregisterScreenCaptureCallback")) add("CB|"+mn,{cat:`ScreenCaptureCallback.${mn} [API 34+]`,status:"ok",loc:`${name} -> ${cls}->${mn}`,action:"Neutralize callback call with NOP"});
+    else if(cls==="Landroid/view/WindowManager;" && (mn==="addScreenRecordingCallback" || mn==="removeScreenRecordingCallback")) add("CB|"+mn,{cat:`ScreenRecordingCallback.${mn} [API 35+]`,status:"ok",loc:`${name} -> ${cls}->${mn}`,action:mn==="addScreenRecordingCallback"?"Neutralize registration & return NOT_VISIBLE (0)":"Neutralize callback removal with NOP"});
     else if(cls==="Landroid/media/MediaDrm;" && mn==="getKeyRequest") add("DRM|key",{cat:"Hardware / Widevine DRM",status:"err",loc:`${name} -> ${cls}->getKeyRequest`,action:"Cannot bypass L1 DRM video buffers client-side"});
   }
   for(let i=0;i<Math.min(fc,65000);i++){
@@ -301,9 +301,9 @@ function renderReport(){
 }
 function buildCli(){
   const changed=OPTS.filter(o=>state.opts[o.key]!==o.def).map(o=>`-O ${o.key}=${state.opts[o.key]}`).join(" \\\n  ");
-  return `morphe-cli patch \\\n  --patches patches-1.1.0.mpp \\\n  --enable "Universal Screenshot & Screen Recording Bypasser" \\\n  ${changed ? changed + " \\\n  " : ""}--out "patched-${state.name||'target.apk'}" \\\n  "${state.name||'target.apk'}"`;
+  return `morphe-cli patch \\\n  --patches patches-1.2.0.mpp \\\n  --enable "Universal Screenshot & Screen Recording Bypasser" \\\n  ${changed ? changed + " \\\n  " : ""}--out "patched-${state.name||'target.apk'}" \\\n  "${state.name||'target.apk'}"`;
 }
-function buildCfg(){ return { patch: "Universal Screenshot & Screen Recording Bypasser", version: "1.1.0", targetApk: state.name, options: {...state.opts} }; }
+function buildCfg(){ return { patch: "Universal Screenshot & Screen Recording Bypasser", version: "1.2.0", targetApk: state.name, options: {...state.opts} }; }
 document.getElementById("exportBtn").onclick = () => {
   document.getElementById("cliBox").textContent=buildCli();
   document.getElementById("jsonBox").textContent=JSON.stringify(buildCfg(),null,2);
