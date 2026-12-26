@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T11:02:00",
-  "description": "## [1.2.0]\n\n### Bug Fixes & Improvements (Verified against Crunchyroll multidex)\n\n- **Fixed Jetpack Compose `DialogWrapper` (`SecureFlagPolicy`) bypass:** Previously, `isExplicitClear` stopped at the `else` branch (`const/16 v1, 0xdfff`) and skipped `Window.setFlags(v1, 0x2000)`. Now detects branched `FLAG_SECURE` merges and strips bit `0x2000` cleanly.\n- **Neutralize paired callback unregister/remove calls:** Now also neutralizes `Activity.unregisterScreenCaptureCallback` (API 34+) and `WindowManager.removeScreenRecordingCallback` (API 35+) to keep lifecycle state consistent.\n- **Scan `androidx.compose.ui.*` dialog windows:** Narrowed framework skip list from `Landroidx/compose/` to non-window modules so Compose dialog `FLAG_SECURE` is never skipped.\n- **Clearer `setFlags(vR, vR)` handling** for Braze / WebView / Fragment dialog windows.\n- **Note:** Widevine/MediaDrm L1 hardware-protected video frames (e.g. `Lz6/w;` in Crunchyroll) remain honestly flagged as `NOT_BYPASSABLE`.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
+  "created_at": "2026-12-26T11:46:00",
+  "description": "## [1.3.0]\n\n### New Defensive Patch\n\n- **App Integrity Guard** (8th universal patch): adds open-source, multi-point startup integrity checks (`IntegrityGuard.java` compiled as `integrity_guard.mpe`) — signing certificate SHA-256 pinning, package-name verification, optional approved-installer verification, `FLAG_DEBUGGABLE` check, and optional debugger detection, with XOR-masked constants and configurable `warn` / `dialog` / `exit` response modes.\n- Note: No client-side check can make an APK 100% unmodifiable. For highest real-world protection, pair with R8/ProGuard, Google Play Automatic Integrity Protection, and server-verified Play Integrity API attestation.",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.3.0/patches-1.3.0.mpp",
   "signature_download_url": "",
-  "version": "1.2.0"
+  "version": "1.3.0"
 }
