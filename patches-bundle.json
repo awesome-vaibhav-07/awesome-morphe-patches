@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T19:12:00",
-  "description": "## [1.5.1]\n\n### Bug Fixes\n\n- **Fixed MicroG-RE `NetworkError` on Google Drive / OAuth2 token requests in `Redirect Play Services to MicroG`:** Prefixed manifest spoofing metadata keys with `<gmsPkg>.` (`app.morphe.android.gms.SPOOFED_PACKAGE_NAME` / `app.morphe.android.gms.SPOOFED_PACKAGE_SIGNATURE`) to match `MorpheApp/MicroG-RE` `PackageSpoofUtils.kt`, switched extracted/normalized SHA-1 hex to lowercase to match `PackageUtils.firstSignatureDigest()` and official Morphe patches, and logged a warning if the original APK certificate cannot be extracted.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.5.1/patches-1.5.1.mpp",
+  "created_at": "2026-12-26T22:30:00",
+  "description": "## [1.6.0]\n\n### Features\n\n- **Added `Ads Removal` universal patch (`Customization & Ad Blocking`):** Suppresses supported ad SDK init/load/show calls (AdMob, Meta Audience Network, AppLovin MAX, Unity Ads, ironSource/LevelPlay, Vungle/Liftoff, Pangle, InMobi, Chartboost, Start.io, Mintegral, Yandex), blocks strict ad-only WebView URLs, collapses XML ad containers in `res/layout*/*.xml` to `0dp`/`gone` (preserving `android:id`), disables ad-only manifest components and explicit ad-only `bools.xml` flags, keeps rewarded ads opt-in, and preserves login, billing, playback, downloads, and `APPLICATION_ID` meta-data.\n- **Added `Signature Verification Spoof` universal patch (`Compatibility & Modification`):** Extracts original APK signing certificates across V2/V3/V3.1 (and fallback) schemes, provides targeted compatibility for `Signature.hashCode()`, `Signature.toCharsString()`, `Signature.toByteArray()` (via `android.util.Base64.decode` when a free local register is available, with `Base64.encodeToString` fallback), `SigningInfo` multi-signer/rotation flags (API 28+), and self-scoped `PackageManager.hasSigningCertificate()` (API 28+). Preserves third-party package checks and TLS pinning, and honestly reports native `.so` checks and server/hardware attestation limits (Play Integrity, SafetyNet, Hardware Key Attestation, PairIP).",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.6.0/patches-1.6.0.mpp",
   "signature_download_url": "",
-  "version": "1.5.1"
+  "version": "1.6.0"
 }

@@ -19,7 +19,7 @@ java {
 patches {
     about {
         name = "Awesome Morphe Patches"
-        description = "All-in-one universal Morphe patch suite: Redirect Play Services to MicroG, Spoof Install Source, Country Restriction Bypasser (249 ISO 3166-1 countries), Clone APK, Change Package Name, and Change App Icon & Label."
+        description = "All-in-one universal Morphe patch suite: Ads Removal, Signature Verification Spoof, App Compressor, Screenshot & Screen Recording Bypasser, Redirect Play Services to MicroG, Spoof Install Source, Country Restriction Bypasser (249 ISO 3166-1 countries), Clone APK, Change Package Name, and Change App Icon & Label."
         source = "https://github.com/awesome-vaibhav-07/awesome-morphe-patches"
         author = "Awesome Vaibhav"
         contact = ""

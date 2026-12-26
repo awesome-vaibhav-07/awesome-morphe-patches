@@ -21,7 +21,9 @@ def test_iso_country_data():
 
 def test_kotlin_and_java_hygiene():
     kt_files = sorted((ROOT / "patches/src/main/kotlin/app/morphe/patches").rglob("*.kt"))
-    assert len(kt_files) == 21, f"Expected 21 Kotlin patch files, got {len(kt_files)}"
+    assert len(kt_files) == 31, f"Expected 31 Kotlin patch files, got {len(kt_files)}"
+
+    patch_names = []
 
     for f in kt_files:
         text = f.read_text(encoding="utf-8")
@@ -39,10 +41,23 @@ def test_kotlin_and_java_hygiene():
         # Universal patches must declare default = false
         if "val " in text and " = patch(" in text:
             assert "default = false" in text, f"Universal patch must declare default = false in {f.name}"
+            nm = re.search(r'name\s*=\s*"([^"]+)"', text)
+            assert nm, f"Missing patch name in {f.name}"
+            patch_names.append(nm.group(1))
+        # Guard against unverified/legacy XML node property
+        assert ".root.name" not in text, f"Use XmlElement.tag instead of .name in {f.name}"
+
+    assert len(patch_names) == len(set(patch_names)), f"Duplicate patch names detected: {patch_names}"
+    assert "Ads Removal" in patch_names, "Missing Ads Removal patch"
+    assert "Signature Verification Spoof" in patch_names, "Missing Signature Verification Spoof patch"
 
     java_files = sorted((ROOT / "patches/src/main/java").rglob("*.java"))
     assert len(java_files) == 1, f"Expected 1 patch Java file, got {len(java_files)}"
-    print(f"[PASS] {len(kt_files)} Kotlin + {len(java_files)} Java source files passed hygiene checks")
+    for jf in java_files:
+        jtext = jf.read_text(encoding="utf-8")
+        for jdoc in re.findall(r'/\*\*[\s\S]*?\*/', jtext):
+            assert not re.search(r'<[a-zA-Z][a-zA-Z0-9_]*>', jdoc), f"Angle bracket in Javadoc in {jf.name}"
+    print(f"[PASS] {len(kt_files)} Kotlin + {len(java_files)} Java source files passed hygiene checks ({len(patch_names)} unique patches)")
 
 
 def test_companion_ui():
