@@ -291,7 +291,7 @@ object AdsAnalyzer {
             val isSdkInternal = SDK_INTERNAL_PREFIXES.any { type.startsWith(it) }
 
             for (method in classDef.methods) {
-                val impl = method.implementation ?: continue
+                val impl = runCatching { method.implementation }.getOrNull() ?: continue
                 val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
 

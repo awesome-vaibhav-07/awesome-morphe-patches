@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T22:45:00",
-  "description": "## [1.6.2]\n\n### Bug Fixes\n\n- **Added `MalformedPayloadSanitizer` for anti-`dexlib2` obfuscated APKs (e.g. `com.cricfytv.sports`):** Both `Ads Removal` and `Signature Verification Spoof` now still scan methods containing unreachable malformed `ARRAY_PAYLOAD` instructions (e.g. `elementWidth=13`), collapse obfuscation reports to a single summary line with width histogram, and safely NOP-pad strictly unreachable dead payloads (preserving exact code-unit addresses and instruction index maps) only on methods that actually have planned ad or signature edits. Reachable malformed payloads remain untouched.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.6.2/patches-1.6.2.mpp",
+  "created_at": "2026-12-26T22:50:00",
+  "description": "## [1.6.3]\n\n### Bug Fixes\n\n- **Guarded all remaining `.implementation` reads in `AdsAnalyzer` and `SignatureAnalyzer`:** Fixes `Invalid element width` crash in `SignatureAnalyzer.classUsesSignatureApis()` when an earlier patch (such as `Ads Removal`) has already promoted an obfuscated class to `MutableClass`.",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.6.3/patches-1.6.3.mpp",
   "signature_download_url": "",
-  "version": "1.6.2"
+  "version": "1.6.3"
 }

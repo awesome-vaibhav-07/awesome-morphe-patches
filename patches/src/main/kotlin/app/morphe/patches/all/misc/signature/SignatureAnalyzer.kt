@@ -257,7 +257,7 @@ object SignatureAnalyzer {
             val classHasSigContext = classUsesSignatureApis(classDef)
 
             for (method in classDef.methods) {
-                val impl = method.implementation ?: continue
+                val impl = runCatching { method.implementation }.getOrNull() ?: continue
                 val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
 
@@ -797,8 +797,9 @@ object SignatureAnalyzer {
 
     private fun classUsesSignatureApis(classDef: com.android.tools.smali.dexlib2.iface.ClassDef): Boolean {
         for (m in classDef.methods) {
-            val impl = m.implementation ?: continue
-            for (insn in impl.instructions) {
+            val impl = runCatching { m.implementation }.getOrNull() ?: continue
+            val insns = runCatching { impl.instructions }.getOrNull() ?: continue
+            for (insn in insns) {
                 if (insn !is ReferenceInstruction) continue
                 when (val ref = insn.reference) {
                     is FieldReference -> {
