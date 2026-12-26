@@ -24,29 +24,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build integrity_guard.mpe extension from Java sources
-        run: |
-          set -euo pipefail
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          ANDROID_JAR=$(ls -d "$SDK"/platforms/android-*/android.jar | sort -V | tail -n 1)
-          D8_BIN=$(ls -d "$SDK"/build-tools/*/d8 | sort -V | tail -n 1)
-          echo "Using ANDROID_JAR=$ANDROID_JAR"
-          echo "Using D8_BIN=$D8_BIN"
-          TMP_CLS=$(mktemp -d)
-          TMP_DEX=$(mktemp -d)
-          mkdir -p patches/src/main/resources/extensions
-          javac -source 11 -target 11 \
-            -classpath "$ANDROID_JAR" \
-            -d "$TMP_CLS" \
-            extensions/integrity-guard/src/main/java/app/morphe/integrity/*.java
-          "$D8_BIN" --min-api 26 \
-            --lib "$ANDROID_JAR" \
-            --output "$TMP_DEX" \
-            $(find "$TMP_CLS" -name '*.class')
-          cp "$TMP_DEX/classes.dex" patches/src/main/resources/extensions/integrity_guard.mpe
-          ls -lh patches/src/main/resources/extensions/integrity_guard.mpe
-          rm -rf "$TMP_CLS" "$TMP_DEX"
-
       - name: Build Morphe patch bundle & patch list
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/Version-1.3.0-2D5BA8?style=flat-square" />
+  <img alt="Release" src="https://img.shields.io/badge/Version-1.3.1-2D5BA8?style=flat-square" />
   <img alt="Morphe Patcher" src="https://img.shields.io/badge/Morphe%20Patcher-2.9.0-6E56CF?style=flat-square" />
-  <img alt="Patches" src="https://img.shields.io/badge/Universal%20Patches-8-00B894?style=flat-square" />
+  <img alt="Patches" src="https://img.shields.io/badge/Universal%20Patches-7-00B894?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" />
 </p>
 
@@ -27,18 +27,17 @@ Or manually add this URL in Morphe Manager under **Patch Sources**:
 https://github.com/awesome-vaibhav-07/awesome-morphe-patches
 ```
 
-1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.3.0.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
+1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.3.1.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
 2. Select any target Android APK.
-3. Enable the patches you need (all 8 universal patches default to `false` per Morphe guidelines).
+3. Enable the patches you need (all 7 universal patches default to `false` per Morphe guidelines).
 4. Tap **Patch**, then install.
 
 ---
 
-## Included Patches (8 Universal Patches)
+## Included Patches (7 Universal Patches)
 
 | Patch | Category | Highlights |
 | --- | --- | --- |
-| **App Integrity Guard** | App Hardening & Defense | Open-source defensive self-protection injected into `Application.onCreate()` and launcher/multi-point Activities (`IntegrityGuard.java` compiled as `integrity_guard.mpe`). Verifies signing certificate SHA-256, package name, optional store installer, `FLAG_DEBUGGABLE`, and optional debugger attachment, with XOR-masked constants and `warn` / `dialog` / `exit` response modes. |
 | **Universal Screenshot & Screen Recording Bypasser** | Region & Privacy | Multidex static analyzer & verified bytecode patcher for `Window.setFlags`, `Window.addFlags`, `WindowManager.LayoutParams.flags`, `SurfaceView.setSecure`, `Activity.setRecentsScreenshotEnabled` (API 33+), `Activity.registerScreenCaptureCallback` (API 34+), and `WindowManager.addScreenRecordingCallback` (API 35+). Preserves unrelated window flags and honestly reports Widevine/MediaDrm hardware-buffer limits. |
 | **Redirect Play Services to MicroG** | MicroG & Compatibility | From [universal-microg-morphe-patches](https://github.com/awesome-vaibhav-07/universal-microg-morphe-patches). Redirects GMS permissions, actions, providers, package references, `<queries>`, `AccountManager` Android 8+ fallback, availability checks, and automatic `SPOOFED_PACKAGE_SIGNATURE` SHA-1 metadata. |
 | **Spoof install source** | MicroG & Compatibility | Makes the app think it was installed from Google Play Store, Galaxy Store, AppGallery, Amazon Appstore, Xiaomi GetApps, or F-Droid. |
@@ -49,8 +48,6 @@ https://github.com/awesome-vaibhav-07/awesome-morphe-patches
 
 > [!NOTE]
 > **Server-side limits:** `Country Restriction Bypasser` only modifies client-side region signals. It cannot bypass restrictions enforced exclusively by a remote server via your public IP address, HTTP geo-block status codes (`403`/`451`/`471`/`472`), Play Integrity, Play Billing country, or DRM license servers.
->
-> **High-assurance app protection (Defense in Depth):** No client-side check can make an APK 100% unmodifiable. `App Integrity Guard` raises the bar against casual repackaging, cloning, and debugging; for maximum protection on your own apps, combine it with **R8/ProGuard obfuscation**, **Google Play Automatic Integrity Protection** (in Play Console), and **server-verified Play Integrity API** attestation.
 
 ---
 
