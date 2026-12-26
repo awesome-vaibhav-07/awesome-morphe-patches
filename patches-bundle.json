@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T10:35:00",
-  "description": "## [1.0.0]\n\nAll-in-one universal **Awesome Morphe Patches** bundle by Awesome Vaibhav:\n\n- **Redirect Play Services to MicroG** (with AccountManager fallback, GMS availability bypass, manifest redirect, and automatic SHA-1 signature metadata)\n- **Spoof install source** (Google Play, Galaxy Store, AppGallery, Amazon, GetApps, F-Droid)\n- **Country Restriction Bypasser** (complete 249 ISO 3166-1 countries, dual-SIM overloads, Locale/TimeZone/Currency, honest server-side block detection)\n- **Clone APK** (suffix or custom package name, isolated providers, permissions, task affinity & clone label)\n- **Change package name** (custom package ID with relative class-name preservation)\n- **Change app icon & label** (8 built-in adaptive icon color presets, custom hex bg/fg tint & custom launcher label)",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.0.0/patches-1.0.0.mpp",
+  "created_at": "2026-12-26T10:45:00",
+  "description": "## [1.1.0]\n\n### New Patch\n\n- **Universal Screenshot & Screen Recording Bypasser** (7th universal patch): static multidex analyzer & register-safe patcher for `Window.setFlags`, `Window.addFlags`, `WindowManager.LayoutParams.flags`, `SurfaceView.setSecure`, `Activity.setRecentsScreenshotEnabled` (API 33+), `Activity.registerScreenCaptureCallback` (API 34+), and `WindowManager.addScreenRecordingCallback` (API 35+), with post-patch edit verification, lifecycle/dialog reporting, and honest Widevine/MediaDrm hardware-buffer limitation reporting.\n- Added standalone MD3 Liquid Glass companion UI: `companion-ui/screenshot-bypasser.html`.",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

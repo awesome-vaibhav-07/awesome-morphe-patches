@@ -21,7 +21,7 @@ def test_iso_country_data():
 
 def test_kotlin_and_java_hygiene():
     kt_files = sorted((ROOT / "patches/src/main/kotlin/app/morphe/patches").rglob("*.kt"))
-    assert len(kt_files) == 15, f"Expected 15 Kotlin patch files, got {len(kt_files)}"
+    assert len(kt_files) == 20, f"Expected 20 Kotlin patch files, got {len(kt_files)}"
 
     for f in kt_files:
         text = f.read_text(encoding="utf-8")
@@ -46,17 +46,18 @@ def test_kotlin_and_java_hygiene():
 
 
 def test_companion_ui():
-    html = (ROOT / "companion-ui/index.html").read_text(encoding="utf-8")
-    m = re.search(r"<script>([\s\S]*?)</script>", html)
-    assert m, "Missing script tag"
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
-        tmp.write(m.group(1))
-        tmp_path = Path(tmp.name)
-    try:
-        subprocess.run(["node", "--check", str(tmp_path)], check=True)
-    finally:
-        tmp_path.unlink(missing_ok=True)
-    print(f"[PASS] companion-ui/index.html JS syntax valid ({len(html):,} bytes)")
+    for rel in ["companion-ui/index.html", "companion-ui/screenshot-bypasser.html"]:
+        html = (ROOT / rel).read_text(encoding="utf-8")
+        m = re.search(r"<script>([\s\S]*?)</script>", html)
+        assert m, f"Missing script tag in {rel}"
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+            tmp.write(m.group(1))
+            tmp_path = Path(tmp.name)
+        try:
+            subprocess.run(["node", "--check", str(tmp_path)], check=True)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+        print(f"[PASS] {rel} JS syntax valid ({len(html):,} bytes)")
 
 
 def main():
