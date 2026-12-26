@@ -108,6 +108,199 @@ public final class AccountManagerFallbackPatch {
         }
     }
 
+    /**
+     * Redirects Play Services AccountPicker intents:
+     *   setAction("com.google.android.gms.common.account.CHOOSE_ACCOUNT") + setPackage(<gmsPkg>)
+     * to Android's built-in exported system account picker:
+     *   setClassName("android", "android.accounts.ChooseTypeAndAccountActivity")
+     *
+     * Prevents ActivityNotFoundException ("Error" toast) when MicroG/GmsCore does not
+     * expose CHOOSE_ACCOUNT or when a different vendor package is installed.
+     */
+    public static int patchAccountPicker(final Logger logger) {
+        final String CHOOSE_ACCOUNT = "com.google.android.gms.common.account.CHOOSE_ACCOUNT";
+        final String SYSTEM_PICKER_PKG = "android";
+        final String SYSTEM_PICKER_CLS = "android.accounts.ChooseTypeAndAccountActivity";
+        final List<ClassDef> candidates = new ArrayList<>();
+
+        PatchFunctionsKt.classDefForEach(new Function1<ClassDef, Unit>() {
+            @Override
+            public Unit invoke(ClassDef classDef) {
+                for (Method m : classDef.getMethods()) {
+                    MethodImplementation impl = m.getImplementation();
+                    if (impl == null) continue;
+                    for (Instruction insn : impl.getInstructions()) {
+                        if (insn instanceof ReferenceInstruction) {
+                            Object ref = ((ReferenceInstruction) insn).getReference();
+                            if (ref instanceof StringReference
+                                    && CHOOSE_ACCOUNT.equals(((StringReference) ref).getString())) {
+                                candidates.add(classDef);
+                                return Unit.INSTANCE;
+                            }
+                        }
+                    }
+                }
+                return Unit.INSTANCE;
+            }
+        });
+
+        int patched = 0;
+        final ImmutableMethodReference setClassNameRef = new ImmutableMethodReference(
+                "Landroid/content/Intent;",
+                "setClassName",
+                Arrays.<CharSequence>asList("Ljava/lang/String;", "Ljava/lang/String;"),
+                "Landroid/content/Intent;"
+        );
+
+        for (ClassDef classDef : candidates) {
+            MutableClass mutableClass = PatchFunctionsKt.mutableClassDefBy(classDef);
+            for (Method method : ((ClassDef) mutableClass).getMethods()) {
+                if (!(method instanceof MutableMethod)) continue;
+                MethodImplementation rawImpl = method.getImplementation();
+                if (!(rawImpl instanceof MutableMethodImplementation)) continue;
+                MutableMethodImplementation impl = (MutableMethodImplementation) rawImpl;
+                List<BuilderInstruction> insns = impl.getInstructions();
+
+                for (int i = 0; i + 3 < insns.size(); i++) {
+                    BuilderInstruction sAction = insns.get(i);
+                    BuilderInstruction callSetAction = insns.get(i + 1);
+                    BuilderInstruction sPkg = insns.get(i + 2);
+                    BuilderInstruction callSetPkg = insns.get(i + 3);
+
+                    if (!isStringConst(sAction, CHOOSE_ACCOUNT)) continue;
+                    if (!isIntentSingleStringCall(callSetAction, "setAction")) continue;
+                    if (!isAnyStringConst(sPkg)) continue;
+                    if (!isIntentSingleStringCall(callSetPkg, "setPackage")) continue;
+
+                    int actReg = ((OneRegisterInstruction) sAction).getRegisterA();
+                    int pkgReg = ((OneRegisterInstruction) sPkg).getRegisterA();
+                    com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c actInvoke =
+                            (com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c) callSetAction;
+                    com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c pkgInvoke =
+                            (com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c) callSetPkg;
+
+                    int intentReg = actInvoke.getRegisterC();
+                    if (intentReg != pkgInvoke.getRegisterC()) continue;
+                    if (actInvoke.getRegisterD() != actReg || pkgInvoke.getRegisterD() != pkgReg) continue;
+                    if (intentReg > 15 || actReg > 15 || pkgReg > 15) continue;
+
+                    int targetPkgReg = pkgReg;
+                    int targetClsReg = actReg;
+                    if (targetPkgReg == targetClsReg) {
+                        int paramCount = method.getParameters().size()
+                                + (((method.getAccessFlags() & 0x8) != 0) ? 0 : 1);
+                        int localLimit = impl.getRegisterCount() - paramCount;
+                        int dead = findUnusedLocalRegister(insns, i + 4, localLimit, intentReg, targetClsReg);
+                        if (dead < 0) continue;
+                        targetPkgReg = dead;
+                    }
+
+                    impl.replaceInstruction(i, new BuilderInstruction21c(
+                            Opcode.CONST_STRING, targetClsReg, new ImmutableStringReference(SYSTEM_PICKER_CLS)));
+                    impl.replaceInstruction(i + 1, new BuilderInstruction21c(
+                            Opcode.CONST_STRING, targetPkgReg, new ImmutableStringReference(SYSTEM_PICKER_PKG)));
+                    impl.replaceInstruction(i + 2,
+                            new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.NOP));
+                    impl.replaceInstruction(i + 3, new BuilderInstruction35c(
+                            Opcode.INVOKE_VIRTUAL, 3, intentReg, targetPkgReg, targetClsReg, 0, 0, setClassNameRef));
+                    patched++;
+                    break;
+                }
+            }
+        }
+        if (patched > 0 && logger != null) {
+            logger.info("Redirected " + patched + " AccountPicker CHOOSE_ACCOUNT intent(s) to system ChooseTypeAndAccountActivity.");
+        }
+        return patched;
+    }
+
+    private static boolean isStringConst(Instruction insn, String expected) {
+        if (insn.getOpcode() != Opcode.CONST_STRING && insn.getOpcode() != Opcode.CONST_STRING_JUMBO) {
+            return false;
+        }
+        if (!(insn instanceof ReferenceInstruction) || !(insn instanceof OneRegisterInstruction)) {
+            return false;
+        }
+        Object ref = ((ReferenceInstruction) insn).getReference();
+        return ref instanceof StringReference && expected.equals(((StringReference) ref).getString());
+    }
+
+    private static boolean isAnyStringConst(Instruction insn) {
+        if (insn.getOpcode() != Opcode.CONST_STRING && insn.getOpcode() != Opcode.CONST_STRING_JUMBO) {
+            return false;
+        }
+        return insn instanceof ReferenceInstruction
+                && insn instanceof OneRegisterInstruction
+                && ((ReferenceInstruction) insn).getReference() instanceof StringReference;
+    }
+
+    private static boolean isIntentSingleStringCall(Instruction insn, String methodName) {
+        if (insn.getOpcode() != Opcode.INVOKE_VIRTUAL) return false;
+        if (!(insn instanceof com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c)) return false;
+        if (!(insn instanceof ReferenceInstruction)) return false;
+        com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c inv =
+                (com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c) insn;
+        if (inv.getRegisterCount() != 2) return false;
+        Object ref = ((ReferenceInstruction) insn).getReference();
+        if (!(ref instanceof MethodReference)) return false;
+        MethodReference mr = (MethodReference) ref;
+        return "Landroid/content/Intent;".equals(mr.getDefiningClass())
+                && methodName.equals(mr.getName())
+                && mr.getParameterTypes().size() == 1
+                && "Ljava/lang/String;".equals(mr.getParameterTypes().get(0).toString());
+    }
+
+    private static int findUnusedLocalRegister(
+            List<BuilderInstruction> insns, int fromIdx, int localLimit, int excludeA, int excludeB) {
+        int max = Math.min(localLimit, 16);
+        for (int cand = 0; cand < max; cand++) {
+            if (cand == excludeA || cand == excludeB) continue;
+            boolean used = false;
+            for (int j = fromIdx; j < insns.size(); j++) {
+                Instruction insn = insns.get(j);
+                if (insnUsesRegister(insn, cand)) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) return cand;
+        }
+        return -1;
+    }
+
+    private static boolean insnUsesRegister(Instruction insn, int reg) {
+        if (insn instanceof OneRegisterInstruction && ((OneRegisterInstruction) insn).getRegisterA() == reg) {
+            return true;
+        }
+        if (insn instanceof com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction) {
+            com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction t =
+                    (com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction) insn;
+            if (t.getRegisterA() == reg || t.getRegisterB() == reg) return true;
+        }
+        if (insn instanceof com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction) {
+            com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction t =
+                    (com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction) insn;
+            if (t.getRegisterA() == reg || t.getRegisterB() == reg || t.getRegisterC() == reg) return true;
+        }
+        if (insn instanceof com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c) {
+            com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c i =
+                    (com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c) insn;
+            int cnt = i.getRegisterCount();
+            if (cnt >= 1 && i.getRegisterC() == reg) return true;
+            if (cnt >= 2 && i.getRegisterD() == reg) return true;
+            if (cnt >= 3 && i.getRegisterE() == reg) return true;
+            if (cnt >= 4 && i.getRegisterF() == reg) return true;
+            if (cnt >= 5 && i.getRegisterG() == reg) return true;
+        }
+        if (insn instanceof com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc) {
+            com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc r =
+                    (com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc) insn;
+            int s = r.getStartRegister();
+            if (reg >= s && reg < s + r.getRegisterCount()) return true;
+        }
+        return false;
+    }
+
     public static void patchInstallSource(final String installer, final Logger logger) {
         final List<ClassDef> installSourceTargets = new ArrayList<>();
         PatchFunctionsKt.classDefForEach(new Function1<ClassDef, Unit>() {

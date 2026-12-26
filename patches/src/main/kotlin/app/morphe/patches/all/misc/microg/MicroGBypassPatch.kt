@@ -156,6 +156,14 @@ val microGBypassPatch = patch(
         required = false,
     )
 
+    val fixAccountPickerOption = booleanOption(
+        key = "fixAccountPicker",
+        default = true,
+        title = "Use Android system account picker",
+        description = "Redirects Play Services AccountPicker CHOOSE_ACCOUNT intents to Android's built-in ChooseTypeAndAccountActivity so cloud/Drive login never crashes with ActivityNotFoundException.",
+        required = false,
+    )
+
     val spoofedSigOption = stringOption(
         key = "spoofedPackageSignature",
         default = "",
@@ -217,6 +225,11 @@ val microGBypassPatch = patch(
         // 3. Apply AccountManager Android 8+ fallback & optional Play Services availability bypass.
         if (bypassAvailabilityOption.value != false) {
             AccountManagerFallbackPatch.apply(vendor, logger)
+        }
+
+        // 3b. Redirect Play Services CHOOSE_ACCOUNT picker to Android's built-in ChooseTypeAndAccountActivity.
+        if (fixAccountPickerOption.value != false) {
+            AccountManagerFallbackPatch.patchAccountPicker(logger)
         }
 
         // 4. Patch AndroidManifest.xml (single open/close via .use{}).

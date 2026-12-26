@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T12:02:00",
-  "description": "## [1.4.0]\n\n### New Patch\n\n- **App Compressor** (8th universal patch): safely reduces APK size by stripping unused CPU native libraries (`lib/<abi>/*.so`), removing `META-INF/` and root debug/doc clutter (`DebugProbesKt.bin`, `kotlin-tooling-metadata.json`, `maven/`, `versions/`, `proguard/`, `*.kotlin_module`, `*.version`, `LICENSE`/`NOTICE`/`README` while preserving `MANIFEST.MF`, signatures, and `META-INF/services/`), removing strictly unreferenced test/debug DEX libraries (`junit`, `hamcrest`, `mockito`, `robolectric`, `leakcanary`, `flipper`, `stetho`), and optional extra locale string cleanup + `Log.v`/`Log.d` neutralization.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.4.0/patches-1.4.0.mpp",
+  "created_at": "2026-12-26T19:03:00",
+  "description": "## [1.5.0]\n\n### Bug Fixes\n\n- **Fixed Google Drive / AccountPicker `ActivityNotFoundException` (\"Error\" toast) in `Redirect Play Services to MicroG`:** Added `fixAccountPicker` (enabled by default), which redirects Play Services `com.google.android.gms.common.account.CHOOSE_ACCOUNT` intents to Android's built-in exported `android.accounts.ChooseTypeAndAccountActivity`. Verified against File Manager+ (`com.alphainventor.filemanager`).",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.5.0/patches-1.5.0.mpp",
   "signature_download_url": "",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }
