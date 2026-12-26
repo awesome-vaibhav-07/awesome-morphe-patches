@@ -110,7 +110,7 @@ public final class AccountManagerFallbackPatch {
 
     /**
      * Redirects Play Services AccountPicker intents:
-     *   setAction("com.google.android.gms.common.account.CHOOSE_ACCOUNT") + setPackage(<gmsPkg>)
+     *   setAction("com.google.android.gms.common.account.CHOOSE_ACCOUNT") + setPackage(gmsPkg)
      * to Android's built-in exported system account picker:
      *   setClassName("android", "android.accounts.ChooseTypeAndAccountActivity")
      *
