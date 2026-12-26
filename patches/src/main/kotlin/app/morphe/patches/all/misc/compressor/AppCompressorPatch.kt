@@ -2,7 +2,7 @@ package app.morphe.patches.all.misc.compressor
 
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.classDefForEach
-import app.morphe.patcher.patch.delete
+import app.morphe.patcher.patch.deleteResource
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.removeClasses
@@ -178,7 +178,7 @@ val appCompressorPatch = patch(
                         val size = if (f.isFile) f.length() else 0L
                         val relPath = "lib/$abi/${f.name}"
                         runCatching {
-                            delete(relPath)
+                            deleteResource(relPath)
                             filesRemoved++
                             bytesSaved += size
                         }
@@ -199,7 +199,7 @@ val appCompressorPatch = patch(
                 if (f.exists() && f.isFile) {
                     val sz = f.length()
                     runCatching {
-                        delete(name)
+                        deleteResource(name)
                         filesRemoved++
                         bytesSaved += sz
                     }
@@ -228,7 +228,7 @@ val appCompressorPatch = patch(
                         if (isJunk) {
                             val sz = entry.length()
                             runCatching {
-                                delete("META-INF/$name")
+                                deleteResource("META-INF/$name")
                                 filesRemoved++
                                 bytesSaved += sz
                             }
@@ -266,7 +266,7 @@ val appCompressorPatch = patch(
                     if (stringsFile.exists() && stringsFile.isFile) {
                         val sz = stringsFile.length()
                         runCatching {
-                            delete("res/$dirName/strings.xml")
+                            deleteResource("res/$dirName/strings.xml")
                             filesRemoved++
                             bytesSaved += sz
                         }
@@ -388,7 +388,7 @@ private fun deleteSubtree(dir: File, relPrefix: String): Pair<Int, Long> {
         } else if (child.isFile) {
             val sz = child.length()
             runCatching {
-                delete(childRel)
+                deleteResource(childRel)
                 count++
                 bytes += sz
             }
