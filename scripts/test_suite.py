@@ -21,7 +21,7 @@ def test_iso_country_data():
 
 def test_kotlin_and_java_hygiene():
     kt_files = sorted((ROOT / "patches/src/main/kotlin/app/morphe/patches").rglob("*.kt"))
-    assert len(kt_files) == 20, f"Expected 20 Kotlin patch files, got {len(kt_files)}"
+    assert len(kt_files) == 21, f"Expected 21 Kotlin patch files, got {len(kt_files)}"
 
     for f in kt_files:
         text = f.read_text(encoding="utf-8")
