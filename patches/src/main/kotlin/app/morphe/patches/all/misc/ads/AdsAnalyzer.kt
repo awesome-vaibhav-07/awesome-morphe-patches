@@ -10,6 +10,7 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.formats.ArrayPayload
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -30,6 +31,8 @@ object AdsAnalyzer {
         val isRewarded: Boolean = false,
         val matchPrefix: Boolean = false,
     )
+
+    private val VALID_ARRAY_ELEMENT_WIDTHS = setOf(1, 2, 4, 8)
 
     private val FRAMEWORK_PREFIXES = listOf(
         "Ljava/",
@@ -288,8 +291,23 @@ object AdsAnalyzer {
 
             for (method in classDef.methods) {
                 val impl = method.implementation ?: continue
-                val insns = impl.instructions.toList()
+                val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
+
+                // Guard against anti-tamper/obfuscated malformed ArrayPayload (e.g. elementWidth=13)
+                // which crashes dexlib2 MutableMethodImplementation when converting the method.
+                if (hasMalformedArrayPayload(insns)) {
+                    findings.add(
+                        AdFinding(
+                            category = AdCategory.SDK_INIT,
+                            status = AdHandlingStatus.PARTIAL,
+                            sdkName = "Obfuscated Method",
+                            location = "$type->$methodSig",
+                            detail = "Skipped method containing malformed ArrayPayload (invalid elementWidth); left untouched for APK stability.",
+                        )
+                    )
+                    continue
+                }
 
                 var lastStringReg = -1
                 var lastStringVal: String? = null
@@ -552,6 +570,18 @@ object AdsAnalyzer {
             boolConfigKeys = boolConfigKeys,
             findings = findings,
         )
+    }
+
+    private fun hasMalformedArrayPayload(insns: List<Instruction>): Boolean {
+        for (insn in insns) {
+            if (insn.opcode == Opcode.ARRAY_PAYLOAD) {
+                val width = runCatching { (insn as? ArrayPayload)?.elementWidth }.getOrNull()
+                if (width == null || width !in VALID_ARRAY_ELEMENT_WIDTHS) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     internal fun buildSignature(method: Method): String {

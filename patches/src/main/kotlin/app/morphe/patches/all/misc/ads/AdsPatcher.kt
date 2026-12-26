@@ -55,7 +55,13 @@ object AdsPatcher {
                 for (method in mutableClass.methods) {
                     val sig = AdsAnalyzer.buildSignature(method)
                     val edits = byMethod[sig] ?: continue
-                    val impl = method.implementation ?: continue
+                    val impl = runCatching { method.implementation }.getOrElse { err ->
+                        logger.warning(
+                            "Skipping ${classDef.type}->$sig: cannot build mutable implementation (${err.message})."
+                        )
+                        skipped += edits.size
+                        continue
+                    } ?: continue
                     var classTouched = false
 
                     for (edit in edits.sortedByDescending { it.instructionIndex }) {

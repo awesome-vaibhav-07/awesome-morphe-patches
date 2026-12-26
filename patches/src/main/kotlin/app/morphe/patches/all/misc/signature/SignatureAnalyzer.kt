@@ -11,6 +11,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.formats.ArrayPayload
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -35,6 +36,8 @@ object SignatureAnalyzer {
     private const val FLAG_NO_PADDING = 1
     private const val FLAG_NO_WRAP = 2
     private const val FLAG_URL_SAFE = 8
+
+    private val VALID_ARRAY_ELEMENT_WIDTHS = setOf(1, 2, 4, 8)
 
     private val FRAMEWORK_PREFIXES = listOf(
         "Ljava/",
@@ -254,8 +257,23 @@ object SignatureAnalyzer {
 
             for (method in classDef.methods) {
                 val impl = method.implementation ?: continue
-                val insns = impl.instructions.toList()
+                val insns = runCatching { impl.instructions.toList() }.getOrElse { continue }
                 val methodSig = buildSignature(method)
+
+                // Guard against anti-tamper/obfuscated malformed ArrayPayload (e.g. elementWidth=13)
+                // which crashes dexlib2 MutableMethodImplementation when converting the method.
+                if (hasMalformedArrayPayload(insns)) {
+                    findings.add(
+                        SignatureFinding(
+                            category = SignatureCategory.LEGACY_GET_SIGNATURES,
+                            status = SignatureHandlingStatus.PARTIAL,
+                            location = "$type->$methodSig",
+                            detail = "Skipped method containing malformed ArrayPayload (invalid elementWidth); left untouched for APK stability.",
+                        )
+                    )
+                    continue
+                }
+
                 val paramCount = method.parameterTypes.size + if ((method.accessFlags and 0x8) != 0) 0 else 1
                 val localLimit = impl.registerCount - paramCount
 
@@ -839,6 +857,18 @@ object SignatureAnalyzer {
         if (next >= insns.size) return null
         val op = insns[next].opcode
         return if (op == Opcode.MOVE_RESULT || op == Opcode.MOVE_RESULT_OBJECT) next else null
+    }
+
+    private fun hasMalformedArrayPayload(insns: List<Instruction>): Boolean {
+        for (insn in insns) {
+            if (insn.opcode == Opcode.ARRAY_PAYLOAD) {
+                val width = runCatching { (insn as? ArrayPayload)?.elementWidth }.getOrNull()
+                if (width == null || width !in VALID_ARRAY_ELEMENT_WIDTHS) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     internal fun buildSignature(method: Method): String {

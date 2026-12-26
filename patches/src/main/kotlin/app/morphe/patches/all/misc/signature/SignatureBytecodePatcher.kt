@@ -58,7 +58,13 @@ object SignatureBytecodePatcher {
             for (method in mutableClass.methods) {
                 val sig = SignatureAnalyzer.buildSignature(method)
                 val edits = byMethod[sig] ?: continue
-                val impl = method.implementation ?: continue
+                val impl = runCatching { method.implementation }.getOrElse { err ->
+                    logger.warning(
+                        "Skipping ${classDef.type}->$sig: cannot build mutable implementation (${err.message})."
+                    )
+                    skipped += edits.size
+                    continue
+                } ?: continue
                 var classTouched = false
 
                 // Apply in descending instruction order so indices stay stable.
