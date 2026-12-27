@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/Version-1.6.3-2D5BA8?style=flat-square" />
+  <img alt="Release" src="https://img.shields.io/badge/Version-1.7.0-2D5BA8?style=flat-square" />
   <img alt="Morphe Patcher" src="https://img.shields.io/badge/Morphe%20Patcher-2.9.0-6E56CF?style=flat-square" />
-  <img alt="Patches" src="https://img.shields.io/badge/Universal%20Patches-10-00B894?style=flat-square" />
+  <img alt="Patches" src="https://img.shields.io/badge/Universal%20Patches-11-00B894?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" />
 </p>
 
@@ -27,17 +27,18 @@ Or manually add this URL in Morphe Manager under **Patch Sources**:
 https://github.com/awesome-vaibhav-07/awesome-morphe-patches
 ```
 
-1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.6.3.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
+1. Open **Morphe Manager** and add the repository URL above under **Patch Sources** (or import `patches-1.7.0.mpp` from [Releases](https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/latest)).
 2. Select any target Android APK.
-3. Enable the patches you need (all 10 universal patches default to `false` per Morphe guidelines).
+3. Enable the patches you need (all 11 universal patches default to `false` per Morphe guidelines).
 4. Tap **Patch**, then install.
 
 ---
 
-## Included Patches (10 Universal Patches)
+## Included Patches (11 Universal Patches)
 
 | Patch | Category | Highlights |
 | --- | --- | --- |
+| **Screen Orientation Controller** | Customization | Customizes `android:screenOrientation` across `<activity>` and `<activity-alias>` entries in `AndroidManifest.xml` with all 16 official Android values (default: `fullUser`), custom targeting & exclusions, translucent/API 26 crash guard, in-memory rollback backup, post-edit verification, and runtime `setRequestedOrientation()` detection. See [docs/SCREEN_ORIENTATION_CONTROLLER.md](docs/SCREEN_ORIENTATION_CONTROLLER.md). |
 | **Ads Removal** | Customization & Ad Blocking | Safely suppresses supported ad SDK init/load/show calls (AdMob, Meta Audience Network, AppLovin MAX, Unity Ads, ironSource/LevelPlay, Vungle/Liftoff, Pangle, InMobi, Chartboost, Start.io, Mintegral, Yandex), blocks strict ad-only WebView URLs, collapses XML ad containers (`res/layout*/*.xml`) to `0dp`/`gone` while keeping `android:id` intact, disables ad-only manifest components and explicit ad-only `bools.xml` flags, keeps rewarded ads opt-in, and preserves login, billing, playback, downloads, and `APPLICATION_ID` meta-data. |
 | **Signature Verification Spoof** | Compatibility & Modification | Extracts the original APK signing certificate across V2/V3/V3.1 (and fallback) schemes and provides targeted compatibility for `Signature.hashCode()`, `Signature.toCharsString()`, `Signature.toByteArray()` (via `android.util.Base64.decode` when an unused local register exists, with `Base64.encodeToString` fallback), `SigningInfo` multi-signer/rotation flags (API 28+), and self-scoped `PackageManager.hasSigningCertificate()` (API 28+). Preserves third-party package checks and TLS pinning, and honestly reports native `.so` checks and server/hardware attestation limits. |
 | **App Compressor** | Optimization & Size | Strips unused CPU native libraries (`lib/<abi>/*.so`, safety-guarded), `META-INF/` & root debug/doc junk (preserves `MANIFEST.MF`, signatures, and `META-INF/services/`), strictly unreferenced test/debug DEX libraries (`junit`, `hamcrest`, `mockito`, `robolectric`, `leakcanary`, `flipper`, `stetho`), and optional extra locale `strings.xml` + `Log.v`/`Log.d` neutralization. |
@@ -87,6 +88,8 @@ awesome-morphe-patches/
 │   └── kotlin/
 │       ├── util/PatchListGenerator.kt
 │       └── app/morphe/patches/all/misc/
+│           ├── orientation/     # Screen Orientation Controller (4 files)
+│           ├── common/          # MalformedPayloadSanitizer
 │           ├── ads/             # Ads Removal (5 files)
 │           ├── signature/       # Signature Verification Spoof (5 files)
 │           ├── compressor/      # App Compressor

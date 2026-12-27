@@ -21,7 +21,7 @@ def test_iso_country_data():
 
 def test_kotlin_and_java_hygiene():
     kt_files = sorted((ROOT / "patches/src/main/kotlin/app/morphe/patches").rglob("*.kt"))
-    assert len(kt_files) == 32, f"Expected 32 Kotlin patch files, got {len(kt_files)}"
+    assert len(kt_files) == 36, f"Expected 36 Kotlin patch files, got {len(kt_files)}"
 
     patch_names = []
 
@@ -50,6 +50,17 @@ def test_kotlin_and_java_hygiene():
     assert len(patch_names) == len(set(patch_names)), f"Duplicate patch names detected: {patch_names}"
     assert "Ads Removal" in patch_names, "Missing Ads Removal patch"
     assert "Signature Verification Spoof" in patch_names, "Missing Signature Verification Spoof patch"
+    assert "Screen Orientation Controller" in patch_names, "Missing Screen Orientation Controller patch"
+
+    orient_models = (ROOT / "patches/src/main/kotlin/app/morphe/patches/all/misc/orientation/OrientationModels.kt").read_text(encoding="utf-8")
+    expected_orientations = [
+        "unspecified", "behind", "landscape", "portrait",
+        "reverseLandscape", "reversePortrait", "sensorLandscape", "sensorPortrait",
+        "userLandscape", "userPortrait", "sensor", "fullSensor",
+        "user", "fullUser", "nosensor", "locked",
+    ]
+    for val in expected_orientations:
+        assert f'"{val}"' in orient_models, f"Missing orientation value {val} in OrientationModels.kt"
 
     java_files = sorted((ROOT / "patches/src/main/java").rglob("*.java"))
     assert len(java_files) == 1, f"Expected 1 patch Java file, got {len(java_files)}"

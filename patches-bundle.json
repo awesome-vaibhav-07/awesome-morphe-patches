@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T22:50:00",
-  "description": "## [1.6.3]\n\n### Bug Fixes\n\n- **Guarded all remaining `.implementation` reads in `AdsAnalyzer` and `SignatureAnalyzer`:** Fixes `Invalid element width` crash in `SignatureAnalyzer.classUsesSignatureApis()` when an earlier patch (such as `Ads Removal`) has already promoted an obfuscated class to `MutableClass`.",
-  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.6.3/patches-1.6.3.mpp",
+  "created_at": "2026-12-27T17:30:00",
+  "description": "## [1.7.0]\n\n### Features\n\n- **Added `Screen Orientation Controller` universal patch (`Customization`):** Modifies `android:screenOrientation` across `<activity>` and `<activity-alias>` declarations in `AndroidManifest.xml` with all 16 official Android values (default: `fullUser`), apply-all or custom Activity targeting, exclusion preservation, `onlyReplaceExisting` mode, API 26 translucent/dialog safety skipping, in-memory rollback backup, post-edit duplicate/value verification, API 18/36 compatibility warnings, and read-only runtime `setRequestedOrientation()` call detection.",
+  "download_url": "https://github.com/awesome-vaibhav-07/awesome-morphe-patches/releases/download/v1.7.0/patches-1.7.0.mpp",
   "signature_download_url": "",
-  "version": "1.6.3"
+  "version": "1.7.0"
 }
